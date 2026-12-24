@@ -145,6 +145,22 @@ eq(table.concat(names(mixed_case), "|"), table.concat({
   ROOT .. ":FakeCorp - MS-20", ROOT .. ":FakeCorp - WAVEBOX",
 }, "|"), "plugin names sorted ignoring case")
 
+local no_vendor = grouping.menu_entries(grouping.build({
+  info("Audio/Generators/VST/N1", "Zeta Fake: alpha"),
+  info("Audio/Generators/VST/N2", "Acme Fake: Beta"),
+  info("Audio/Generators/VST3/N3", "Acme Fake: Beta"),
+  info("Audio/Generators/VST/N4", "Acme Fake: Piano"),
+  info("Audio/Generators/VST/N5", "Zeta Fake: Piano"),
+  info("Audio/Generators/VST/N6", "NoVendorSynth"),
+  info("Audio/Generators/VST/N7", "Acme Fake: Dump Plugin Info"),
+}), ROOT, { "Dump Plugin Info" }, false)
+eq(table.concat(names(no_vendor), "|"), table.concat({
+  ROOT .. ":alpha", ROOT .. ":Beta (VST)", ROOT .. ":Beta (VST3)",
+  ROOT .. ":Dump Plugin Info (2)", ROOT .. ":NoVendorSynth",
+  ROOT .. ":Acme Fake - Piano", ROOT .. ":Zeta Fake - Piano",
+}, "|"), "vendor hidden: sorted by plugin name, vendor kept only for shared names")
+eq(no_vendor[1].path, "Audio/Generators/VST/N1", "vendor hidden: original path kept")
+
 local reserved = grouping.menu_entries(grouping.build({
   info("Audio/Generators/VST/H1", "Dump Plugin: Info"),
 }), ROOT, { "Dump Plugin - Info" })
@@ -174,25 +190,42 @@ env.fire("tool_finished_loading_observable")
 local elapsed = os.clock() - started
 print(("   500 fake plugins: %d menu entries built in %.3f s"):format(env.entry_count(), elapsed))
 check(elapsed < 1.0, "menu built in less than one second")
-eq(env.entry_count(), 500 + 1, "500 plugins + dump entry")
+eq(env.entry_count(), 500 + 2, "500 plugins + toggle and dump entries")
 local order = env.entry_names()
-eq(order[#order], "--- " .. ROOT .. ":Dump Plugin Info", "dump entry last")
+eq(order[#order], ROOT .. ":Dump Plugin Info", "dump entry last")
+eq(order[#order - 1], "--- " .. ROOT .. ":Show Vendor Names", "toggle before the dump entry")
 eq(order[1], ROOT .. ":Fake Vendor 00 - Fake Synth 0060", "sorted by vendor then name")
 local separators = 0
 for _, name in ipairs(order) do
   if name:find("--- ", 1, true) == 1 then separators = separators + 1 end
 end
-eq(separators, 1, "only the dump entry has a separator")
+eq(separators, 1, "only the toggle entry has a separator")
 
 env.fire("app_new_document_observable")
 env.fire("app_new_document_observable")
-eq(env.entry_count(), 501, "rebuild leaves no duplicates")
+eq(env.entry_count(), 502, "rebuild leaves no duplicates")
 
 env.set_infos(fake_infos(20))
 env.fire("app_new_document_observable")
-eq(env.entry_count(), 20 + 0 + 1, "rebuild after a smaller scan leaves no orphan entries")
+eq(env.entry_count(), 20 + 2, "rebuild after a smaller scan leaves no orphan entries")
 order = env.entry_names()
-eq(order[#order], "--- " .. ROOT .. ":Dump Plugin Info", "dump entry still last")
+eq(order[#order], ROOT .. ":Dump Plugin Info", "dump entry still last")
+
+-- Vendor toggle
+local TOGGLE = "--- " .. ROOT .. ":Show Vendor Names"
+eq(env.entries[TOGGLE].selected(), true, "vendor names shown by default")
+env.entries[TOGGLE].invoke()
+eq(env.entry_names()[1], order[1], "menu untouched while the click callback runs")
+env.run_timers()
+eq(env.entries[TOGGLE].selected(), false, "toggle unchecked")
+eq(env.entry_names()[1], ROOT .. ":Fake Synth 0001", "vendor hidden after the rebuild")
+eq(env.entry_count(), 22, "toggle leaves no orphan entries")
+eq(next(env.timers), nil, "timer removed")
+env.entries[TOGGLE].invoke()
+env.entries[TOGGLE].invoke()
+env.entries[TOGGLE].invoke()
+env.run_timers()
+eq(table.concat(env.entry_names(), "|"), table.concat(order, "|"), "original menu restored")
 
 -- Loading
 local target
@@ -222,7 +255,7 @@ eq(#env.warnings, 0, "no warning when no song is loaded")
 env.set_song(true)
 
 -- Dump
-env.entries["--- " .. ROOT .. ":Dump Plugin Info"].invoke()
+env.entries[ROOT .. ":Dump Plugin Info"].invoke()
 local dump = io.open(env.bundle_path .. "plugin-info-dump.txt", "r")
 check(dump ~= nil, "dump file written in the tool folder")
 if dump then

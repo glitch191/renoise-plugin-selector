@@ -24,12 +24,15 @@ tools* is on).
 
 1. Open **Load VST**. Expected: every plugin as `Vendor - Plugin`, sorted
    alphabetically by vendor then name, ignoring letter case (`microKORG`
-   between `M1` and `MS-20`), `Unknown - ...` last, then a separator and
-   **Dump Plugin Info**.
+   between `M1` and `MS-20`), `Unknown - ...` last, then a separator,
+   **Show Vendor Names** (checked) and **Dump Plugin Info**.
 2. Pick a few plugins and compare their vendor with the left pane of the
    **Plugin** tab. A plugin present in VST and VST3 shows `(VST)` and `(VST3)`.
 3. Check that the whole list is reachable on screen (scrolling if needed).
 4. No effect plugin appears anywhere.
+5. Choose **Show Vendor Names**, then open the menu again: vendors are gone,
+   the list is sorted by plugin name and the entry is unchecked. Restart
+   Renoise: the choice is kept. Choose it again: vendors are back.
 
 ## 4. Loading
 

@@ -9,9 +9,17 @@
 local grouping = require("grouping")
 
 local MENU_ROOT = "Instrument Box:Load VST"
+local VENDOR_LABEL = "Show Vendor Names"
+local VENDOR_ENTRY = "--- " .. MENU_ROOT .. ":" .. VENDOR_LABEL
 local DUMP_LABEL = "Dump Plugin Info"
-local DUMP_ENTRY = "--- " .. MENU_ROOT .. ":" .. DUMP_LABEL
+local DUMP_ENTRY = MENU_ROOT .. ":" .. DUMP_LABEL
 local DUMP_FILE_NAME = "plugin-info-dump.txt"
+
+-- Saved by Renoise as preferences.xml in the tool folder.
+local preferences = renoise.Document.create("ScriptingToolPreferences") {
+  show_vendor = true,
+}
+renoise.tool().preferences = preferences
 
 -- Names of the menu entries added by the last build, so that a rebuild
 -- removes exactly those entries and nothing else.
@@ -39,6 +47,12 @@ local function fetch_plugin_infos()
     return nil, tostring(infos)
   end
   return infos or {}
+end
+
+
+local function menu_entries_for(layout)
+  return grouping.menu_entries(layout, MENU_ROOT, { VENDOR_LABEL, DUMP_LABEL },
+    preferences.show_vendor.value)
 end
 
 
@@ -99,7 +113,7 @@ local function write_dump()
   end
 
   local layout = grouping.build(infos)
-  local entries = grouping.menu_entries(layout, MENU_ROOT, { DUMP_LABEL })
+  local entries = menu_entries_for(layout)
 
   local lines = {}
   local function add(line)
@@ -175,13 +189,37 @@ local function remove_menu_entries()
   added_entries = {}
 end
 
-local function add_entry(name, invoke)
+local function add_entry(name, invoke, selected)
   local tool = renoise.tool()
   if tool:has_menu_entry(name) then
     return
   end
-  tool:add_menu_entry { name = name, invoke = invoke }
+  tool:add_menu_entry { name = name, invoke = invoke, selected = selected }
   added_entries[#added_entries + 1] = name
+end
+
+local rebuild_menu
+
+-- One-shot timer: the menu is rebuilt just after the click, because the
+-- clicked entry must not be removed while its own callback is running.
+local function rebuild_once()
+  renoise.tool():remove_timer(rebuild_once)
+  rebuild_menu()
+end
+
+local function toggle_vendor()
+  preferences.show_vendor.value = not preferences.show_vendor.value
+  if not renoise.tool():has_timer(rebuild_once) then
+    renoise.tool():add_timer(rebuild_once, 10)
+  end
+end
+
+-- The tool's own entries, at the bottom of the menu.
+local function add_tool_entries()
+  add_entry(VENDOR_ENTRY, toggle_vendor, function()
+    return preferences.show_vendor.value
+  end)
+  add_entry(DUMP_ENTRY, write_dump)
 end
 
 local function build_menu()
@@ -194,7 +232,7 @@ local function build_menu()
   end
 
   local layout = grouping.build(infos)
-  local entries = grouping.menu_entries(layout, MENU_ROOT, { DUMP_LABEL })
+  local entries = menu_entries_for(layout)
 
   remove_menu_entries()
   for _, entry in ipairs(entries) do
@@ -203,17 +241,17 @@ local function build_menu()
       load_plugin(path, label)
     end)
   end
-  add_entry(DUMP_ENTRY, write_dump)
+  add_tool_entries()
 
   last_entries = entries
   last_build_seconds = os.clock() - started
 end
 
-local function rebuild_menu()
+function rebuild_menu()
   local ok, err = pcall(build_menu)
   if not ok then
-    -- Keep the diagnostic entry reachable even when the build fails.
-    pcall(add_entry, DUMP_ENTRY, write_dump)
+    -- Keep the tool's own entries reachable even when the build fails.
+    pcall(add_tool_entries)
     renoise.app():show_warning("Load VST: could not build the plugin menu.\n\n" .. tostring(err))
   end
 end
@@ -222,8 +260,8 @@ end
 --------------------------------------------------------------------------------
 -- Notifiers
 
--- The diagnostic entry exists from the start, even before a song is loaded.
-add_entry(DUMP_ENTRY, write_dump)
+-- The tool's own entries exist from the start, even before a song is loaded.
+add_tool_entries()
 
 local tool = renoise.tool()
 

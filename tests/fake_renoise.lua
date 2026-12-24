@@ -65,6 +65,22 @@ function M.install(infos)
     app_new_document_observable = observable("app_new_document_observable"),
   }
 
+  env.timers = {}
+  function tool:has_timer(fn) return env.timers[fn] ~= nil end
+  function tool:add_timer(fn, interval)
+    assert(not env.timers[fn], "timer already exists")
+    env.timers[fn] = interval
+  end
+  function tool:remove_timer(fn)
+    assert(env.timers[fn], "timer does not exist")
+    env.timers[fn] = nil
+  end
+  function env.run_timers()
+    local due = {}
+    for fn in pairs(env.timers) do due[#due + 1] = fn end
+    for _, fn in ipairs(due) do fn() end
+  end
+
   function tool:has_menu_entry(name)
     return env.entries[name] ~= nil
   end
@@ -97,6 +113,15 @@ function M.install(infos)
     tool = function() return tool end,
     app = function() return app end,
     song = function() return has_song and song or nil end,
+    Document = {
+      create = function()
+        return function(properties)
+          local document = {}
+          for key, value in pairs(properties) do document[key] = { value = value } end
+          return document
+        end
+      end,
+    },
   }
 
   function env.fire(name)

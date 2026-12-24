@@ -215,13 +215,42 @@ end
     { { name = "<root>:Vendor - Plugin", path = "...", label = "..." }, ... }
   Labels are kept unique ignoring case; a plugin present
   in VST and VST3 under the same label shows its format.
+
+  When show_vendor is false, labels hold the plugin name only and the list
+  is sorted by plugin name. Plugins of different vendors that share a name
+  keep their vendor, since they could not be told apart otherwise.
 ]]
-function M.menu_entries(layout, root, reserved_names)
+function M.menu_entries(layout, root, reserved_names, show_vendor)
+  local vendor_of = {}
+  local ambiguous = {}
+  for _, section in ipairs(layout.sections) do
+    for _, item in ipairs(section.items) do
+      local key = item.label:lower()
+      if vendor_of[key] and vendor_of[key] ~= item.section then
+        ambiguous[key] = true
+      end
+      vendor_of[key] = item.section
+    end
+  end
+
   local flat = {}
   for _, section in ipairs(layout.sections) do
     for _, item in ipairs(section.items) do
-      flat[#flat + 1] = { label = item.section .. " - " .. item.label, format = item.format, path = item.path }
+      local label = item.section .. " - " .. item.label
+      if show_vendor == false and not ambiguous[item.label:lower()] then
+        label = item.label
+      end
+      flat[#flat + 1] = { label = label, plugin = item.label, format = item.format, path = item.path }
     end
+  end
+
+  if show_vendor == false then
+    table.sort(flat, function(a, b)
+      if a.plugin ~= b.plugin then
+        return less_ignoring_case(a.plugin, b.plugin)
+      end
+      return compare_items(a, b)
+    end)
   end
 
   make_labels_unique(flat)

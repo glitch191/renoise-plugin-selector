@@ -55,6 +55,7 @@ Load VST
   ...
   Unknown - Plugin
   ------------------------
+  Show Vendor Names
   Dump Plugin Info
 ```
 
@@ -72,6 +73,11 @@ Load VST
   are used by their exact name, as Renoise shows them.
 - Plugins without a vendor are listed as `Unknown - Plugin`, last.
 - Bridged plugins are listed and can be loaded.
+- **Show Vendor Names** (checked by default) switches between
+  `Vendor - Plugin` and the plugin name only. Without vendors, the list is
+  sorted by plugin name, and only plugins of different vendors that share a
+  name keep their vendor. The choice is remembered between sessions, in
+  `preferences.xml` in the tool folder.
 
 **Loading replaces the selected instrument.** The slot is cleared and the
 plugin is loaded, whether the slot was empty or not, without confirmation.
